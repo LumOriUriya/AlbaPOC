@@ -24,7 +24,7 @@
     return new Promise((res) => {
       const im = new Image(); im.decoding = "async"; im.src = url(k, c, a) + (tries ? "?r=" + tries : "");
       const ok = () => { store[k][c][a] = im; res(true); };
-      const fail = () => (tries < 3 ? setTimeout(() => load(k, c, a, tries + 1).then(res), 600 * (tries + 1)) : res(false)); // a transient 503 gets retried
+      const fail = () => (tries < 6 ? setTimeout(() => load(k, c, a, tries + 1).then(res), 800 * (tries + 1)) : res(false)); // a transient 503 gets retried
       im.decode ? im.decode().then(ok, () => (im.complete && im.naturalWidth ? ok() : fail())) : ((im.onload = ok), (im.onerror = fail));
     });
   }
