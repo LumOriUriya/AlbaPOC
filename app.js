@@ -36,9 +36,10 @@
   const L = (o) => (o && (o[I.lang] || o.en)) || "";
   const price = (r) => t("from", { p: money.format(r.price_from) }) + (r.slug === "crowns" ? " " + t("perTooth") : "");
   function renderCards() {
-    $("cards").innerHTML = rows.map((r) => `<li class="card">
+    // the first card (the check-up most people start with) is the featured one: wider, with one more line
+    $("cards").innerHTML = rows.map((r, i) => `<li class="card${i === 0 ? " feat" : ""}">
         <h3>${esc(L(r.name))}</h3>
-        <p class="card-line">${esc(L(r.line))}</p>
+        <p class="card-line">${esc(L(r.line))}</p>${i === 0 ? `<p class="card-extra">${esc(t("cardExtra"))}</p><ul class="card-steps">${(((r.details && (r.details[I.lang] || r.details.en)) || []).map((x) => `<li>${esc(x)}</li>`).join(""))}</ul>` : ""}
         <p class="card-price"><bdi>${esc(price(r))}</bdi></p>
         <button class="card-more" type="button" data-slug="${esc(r.slug)}" aria-haspopup="dialog" aria-label="${esc(t("detailsAria", { n: L(r.name) }))}">${esc(t("details"))}</button>
       </li>`).join("");
