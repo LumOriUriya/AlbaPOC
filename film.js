@@ -110,7 +110,9 @@
   });
   function loopSrc(all) {
     loops.forEach((v, i) => {
-      const src = `film/loop/h${i + 1}-${kind}.mp4`;
+      // hold 1 (the hero) plays the whole film as one continuous video: street door → reception → corridor → treatment room, looping back
+      const src = i === 0 ? `film/loop/hero-${kind}.mp4?v=1` : `film/loop/h${i + 1}-${kind}.mp4`;
+      if (i === 0) { v.dataset.hero = "1"; v.poster = `film/loop/hero-${kind}.jpg`; }
       if (v.dataset.src !== src) { v.dataset.src = src; v.classList.remove("live"); v.src = src; }
       if (all) v.preload = "auto";
     });
