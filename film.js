@@ -58,7 +58,7 @@
     progress(); pump();
   }
   function phase2() {
-    loadStills();
+    loadStills(); loopSrc(true);
     for (let a = 0; a < NA; a++) if (!store[kind].k2[a]) queue.push({ k: kind, c: "k2", a });
     pump();
   }
@@ -74,6 +74,35 @@
       im.src = kind === "m" ? `img/d${n}-m1215.webp` : `img/d${n}-1920.webp`;
     });
     placeBox();
+  }
+
+  // ---------- living loops: each hold plays a seamless muted loop over its still (the still stays as poster / fallback) ----------
+  // h1 is a AI video loop of the street-door still; h2/h3 are eased ping-pongs over the last ~2 s of the clip that arrives there,
+  // so they open on exactly the frame the scrub stopped on and the crossfade has no jump.
+  const loops = stills.map((p, i) => {
+    const v = document.createElement("video");
+    v.className = "loop"; v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true"); v.preload = i === 0 ? "auto" : "none";
+    v.addEventListener("playing", () => v.classList.add("live"));
+    v.addEventListener("pause", () => v.classList.remove("live"));
+    p.appendChild(v);
+    return v;
+  });
+  function loopSrc(all) {
+    loops.forEach((v, i) => {
+      const src = `film/loop/h${i + 1}-${kind}.mp4`;
+      if (v.dataset.src !== src) { v.dataset.src = src; v.classList.remove("live"); v.src = src; }
+      if (all) v.preload = "auto";
+    });
+  }
+  let liveK = 0;
+  function playLoop(k) {
+    if (k === liveK) return;
+    liveK = k;
+    loops.forEach((v, i) => {
+      if (i + 1 === k) { try { v.currentTime = 0; } catch (e) {} const pr = v.play(); if (pr) pr.catch(() => {}); }
+      else if (!v.paused) v.pause();
+    });
   }
 
   // ---------- the picture box: 16:9 cover (desktop) or 9:16 cover (phone); stills and frames share it ----------
@@ -150,6 +179,7 @@
     if (k === shownHold) return;
     shownHold = k; stage.classList.toggle("moving", k === 0);
     stills.forEach((p, i) => p.classList.toggle("on", i + 1 === k));
+    playLoop(k);
     texts.forEach((x, i) => x.classList.toggle("on", i + 1 === k));
     holdCta.classList.toggle("on", k === 1);
     dotBtns.forEach((b, i) => (i + 1 === k ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")));
@@ -162,22 +192,24 @@
     draw(c, f);
     railFill.style.height = (clamp(y / total) * 100).toFixed(2) + "%";
   }
-  function frame() {
+  // the playhead glides: time-based easing toward the scroll target, so a wheel notch becomes a short glide, never a jump
+  let lt = 0;
+  function frame(now) {
     if (!running) return;
-    const target = window.scrollY - top0;
+    const target = window.scrollY - top0, dt = Math.min(64, lt ? now - lt : 16); lt = now;
     if (sy < 0) sy = target;
-    sy += (target - sy) * 0.22;
+    sy += (target - sy) * (1 - Math.exp(-dt / 110));
     if (Math.abs(target - sy) < 0.5) sy = target;
     render(sy);
     requestAnimationFrame(frame);
   }
   function start() { if (running || html.dataset.motion === "off") return; running = true; sy = -1; requestAnimationFrame(frame); }
-  function stop() { running = false; }
+  function stop() { running = false; lt = 0; loops.forEach((v) => v.pause()); liveK = 0; shownHold = -1; }
   new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? start() : stop())), { rootMargin: "200px 0px" }).observe(root);
 
   function init() {
     if (html.dataset.motion === "off") return;
-    size(); phase1();
+    size(); loopSrc(false); phase1();
     shownHold = -1; render(window.scrollY - top0);
   }
   let rt;
@@ -186,7 +218,7 @@
     rt = setTimeout(() => {
       if (html.dataset.motion === "off") return;
       const k = portrait.matches ? "m" : "d";
-      if (k !== kind) { kind = k; lastKey = ""; if (stillsSet) loadStills(); phase1(); }
+      if (k !== kind) { kind = k; lastKey = ""; liveK = 0; loopSrc(stillsSet); if (stillsSet) loadStills(); phase1(); }
       size(); shownHold = -1; render(window.scrollY - top0);
     }, 120);
   });
@@ -195,6 +227,7 @@
   if (document.readyState === "complete") go(); else window.addEventListener("load", go);
   document.addEventListener("motionchange", () => { if (html.dataset.motion === "off") stop(); else { init(); start(); } });
   // test hook (read-only): where each hold and clip sits, for screenshots
-  window.ALBA_FILM = { holds: () => [1, 2, 3].map((k) => ({ k, s: top0 + holdStart(k), len: holdPx })), clipPx: () => clipPx, ready: () => p2kind === kind && store[kind].k2.filter(Boolean).length === NA };
+  window.ALBA_FILM = { holds: () => [1, 2, 3].map((k) => ({ k, s: top0 + holdStart(k), len: holdPx })), clipPx: () => clipPx, ready: () => p2kind === kind && store[kind].k2.filter(Boolean).length === NA,
+    loops: () => loops.map((v) => ({ t: +v.currentTime.toFixed(2), paused: v.paused, live: v.classList.contains("live") })) };
   init();
 })();
