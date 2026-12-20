@@ -30,8 +30,8 @@
   }
   function pump() {
     const g = gen;
-    while (active < 3 && queue.length) {
-      const q = queue.shift();
+    while (active < 4 && queue.length) {
+      const q = queue.splice(nextIdx(), 1)[0];
       if (store[q.k][q.c][q.a]) continue;
       active++;
       load(q.k, q.c, q.a).then(() => {
@@ -40,6 +40,26 @@
         lastKey = ""; pump();
       });
     }
+  }
+  // pick the atlas the playhead needs next: the frames just ahead of it in the scroll direction first, so a visitor who
+  // scrolls before the download ends never waits on a frozen frame (the next clip's atlases are queued from the start)
+  let dir = 1;
+  function need() {
+    if (sy < 0) return 0;
+    const cur = locate(sy);
+    if (cur.hold) return cur.hold === 1 ? 0 : cur.hold === 2 ? NA - 0.5 : 2 * NA - 1;
+    return (cur.clip - 1) * NA + ((ss(cur.p) * (N - 1)) / PER);
+  }
+  function nextIdx() {
+    const g0 = need();
+    let bi = 0, bs = 1e9;
+    queue.forEach((q, i) => {
+      if (q.k !== kind) return;
+      const d = ((q.c === "k1" ? 0 : NA) + q.a - g0) * dir;
+      const sc = d >= -1 ? d : 40 - d;
+      if (sc < bs) { bs = sc; bi = i; }
+    });
+    return bi;
   }
   function progress() {
     const p = Math.min(100, Math.round((k1Done / NA) * 100));
@@ -55,11 +75,11 @@
     // the hold frames first (1 and the last), then every atlas in order
     const order = [0, NA - 1, ...Array.from({ length: NA }, (_, i) => i).filter((i) => i && i !== NA - 1)];
     for (const a of order) { if (store[kind].k1[a]) k1Done++; else queue.push({ k: kind, c: "k1", a }); }
+    for (let a = 0; a < NA; a++) if (!store[kind].k2[a]) queue.push({ k: kind, c: "k2", a });
     progress(); pump();
   }
   function phase2() {
     loadStills(); loopSrc(true);
-    for (let a = 0; a < NA; a++) if (!store[kind].k2[a]) queue.push({ k: kind, c: "k2", a });
     pump();
   }
 
@@ -198,6 +218,7 @@
     if (!running) return;
     const target = window.scrollY - top0, dt = Math.min(64, lt ? now - lt : 16); lt = now;
     if (sy < 0) sy = target;
+    if (Math.abs(target - sy) > 2) dir = target > sy ? 1 : -1;
     sy += (target - sy) * (1 - Math.exp(-dt / 110));
     if (Math.abs(target - sy) < 0.5) sy = target;
     render(sy);
@@ -228,6 +249,7 @@
   document.addEventListener("motionchange", () => { if (html.dataset.motion === "off") stop(); else { init(); start(); } });
   // test hook (read-only): where each hold and clip sits, for screenshots
   window.ALBA_FILM = { holds: () => [1, 2, 3].map((k) => ({ k, s: top0 + holdStart(k), len: holdPx })), clipPx: () => clipPx, ready: () => p2kind === kind && store[kind].k2.filter(Boolean).length === NA,
+    segs: () => [1, 2, 3].map((k) => ({ t: "hold", k, s: top0 + holdStart(k), len: holdPx })),
     loops: () => loops.map((v) => ({ t: +v.currentTime.toFixed(2), paused: v.paused, live: v.classList.contains("live") })) };
   init();
 })();
