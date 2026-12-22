@@ -7,7 +7,7 @@
   document.querySelector('meta[name="description"]').content = t("desc");
 
   // ---------- header: transparent over the film, limestone after it; phone menu ----------
-  const hdr = $("hdr"), film = $("film"), burger = $("burger"), nav = $("nav");
+  const hdr = $("hdr"), film = $("stage1"), burger = $("burger"), nav = $("nav");
   function hdrState() { hdr.classList.toggle("solid", html.dataset.motion === "off" ? window.scrollY > 40 : film.getBoundingClientRect().bottom <= 72); }
   window.addEventListener("scroll", hdrState, { passive: true }); hdrState();
   function menu(open) { burger.setAttribute("aria-expanded", String(open)); nav.classList.toggle("open", open); hdr.classList.toggle("menu-open", open); burger.setAttribute("aria-label", t(open ? "close" : "menu")); }
@@ -17,11 +17,8 @@
 
   // ---------- motion switch (persisted; defaults to off under prefers-reduced-motion) ----------
   const mb = $("motionBtn");
-  const seqCta = document.querySelector(".seq-cta");
   function motionUi() {
     mb.textContent = t(html.dataset.motion === "off" ? "motionOn" : "motionOff");
-    // the text copy of the film is screen-reader only while the film runs: its link stays out of the tab order then
-    if (html.dataset.motion === "off") seqCta.removeAttribute("tabindex"); else seqCta.tabIndex = -1;
   }
   mb.onclick = () => {
     html.dataset.motion = html.dataset.motion === "off" ? "on" : "off";
